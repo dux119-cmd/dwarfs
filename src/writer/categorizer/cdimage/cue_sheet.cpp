@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <limits>
 #include <optional>
 #include <sstream>
 
@@ -33,7 +34,13 @@ uint64_t parse_msf(std::string const& msf) {
                    is.peek() != EOF) {
     throw cue_error("invalid time: " + msf);
   }
-  return (m * kSecondsPerMinute + s) * kFramesPerSecond + f;
+  constexpr auto kFramesPerMinute = kSecondsPerMinute * kFramesPerSecond;
+  constexpr auto kMaxFrames = std::numeric_limits<uint64_t>::max();
+  auto const subminute_frames = s * kFramesPerSecond + f;
+  if (m > (kMaxFrames - subminute_frames) / kFramesPerMinute) {
+    throw cue_error("invalid time: " + msf);
+  }
+  return m * kFramesPerMinute + subminute_frames;
 }
 
 std::string trim(std::string_view s) {

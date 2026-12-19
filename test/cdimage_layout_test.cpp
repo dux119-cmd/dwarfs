@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
+#include <limits>
+
 #include <gtest/gtest.h>
 
 #include "../src/writer/categorizer/cdimage/track_layout.h"
@@ -44,6 +46,34 @@ TEST(cdimage_cue, rejects_malformed_input) {
   EXPECT_THROW(
       parse_cue_sheet("FILE a BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:75\n"),
       cue_error);
+}
+
+TEST(cdimage_cue, rejects_times_beyond_the_frame_range) {
+  auto parse_time = [](std::string const& time) {
+    auto const cue = "FILE a BINARY\nTRACK 01 AUDIO\nINDEX 01 " + time;
+    return parse_cue_sheet(cue).at(0).tracks.at(0).first_frame;
+  };
+
+  EXPECT_EQ(std::numeric_limits<uint64_t>::max(),
+            parse_time("4099276460824344:48:15"));
+  EXPECT_THROW(parse_time("4099276460824344:48:16"), cue_error);
+  EXPECT_THROW(parse_time("4099276460824345:00:00"), cue_error);
+  EXPECT_THROW(parse_time("18446744073709551615:00:00"), cue_error);
+}
+
+TEST(cdimage_layout, preserves_leading_sectors_and_validates_first_index) {
+  std::string const start = "FILE a BINARY\nTRACK 01 MODE1/2352\nINDEX 01 ";
+  std::string const next = "\nTRACK 02 AUDIO\nINDEX 01 00:00:05\n";
+  std::vector<region> const expected{{region_kind::sectors, 5 * kRaw},
+                                     {region_kind::audio, kRaw}};
+
+  EXPECT_EQ(expected, layout(start + "00:00:04" + next, 6 * kRaw));
+  EXPECT_THROW(layout(start + "00:00:05" + next, 6 * kRaw), cue_error);
+  EXPECT_THROW(layout(start + "00:00:06" + next, 6 * kRaw), cue_error);
+  auto const single = layout(start + "00:00:05", 6 * kRaw);
+  ASSERT_EQ(1, single.size());
+  EXPECT_EQ(6 * kRaw, single.front().size);
+  EXPECT_THROW(layout(start + "00:00:06", 6 * kRaw), cue_error);
 }
 
 TEST(cdimage_layout, splits_data_and_audio) {

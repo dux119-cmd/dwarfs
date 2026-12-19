@@ -21,6 +21,13 @@ die() { echo "error: $*" >&2; exit 1; }
 
 readonly input=$1
 readonly results=${2:-redbook-results.csv}
+IFS= read -r -d '' input_dir < <(realpath -ez -- "$input")
+for output in "$results" "$results.log"; do
+  IFS= read -r -d '' output_path < <(realpath -mz -- "$output")
+  if [[ $output_path == "$input_dir" || $output_path == "${input_dir%/}/"* ]]; then
+    die "output must be outside INPUT_DIR: $output"
+  fi
+done
 [[ ! -e $results ]] || die "refusing to overwrite $results"
 
 work=$(mktemp -d)
@@ -88,7 +95,7 @@ done
 report() {
   echo
   echo "$1"
-  { head -1 "$results"; awk -F, '$6 == "ok"' "$results" | sort -t, "${@:2}" | head -10; } |
+  { head -1 "$results"; awk -F, '$6 == "ok"' "$results" | sort -t, "${@:2}" | sed -n '1,10p'; } |
     awk -F, '{ for (i = 1; i <= NF; i++) printf "%-11s", $i; print "" }'
 }
 

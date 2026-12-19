@@ -21,6 +21,7 @@
 #include <dwarfs/varint.h>
 
 #include "base.h"
+#include "zstd_workspace.h"
 #include <dwarfs/internal/cdimage_ecc.h>
 
 namespace dwarfs {
@@ -264,8 +265,9 @@ class cd_ecc_coder_block_compressor final : public block_compressor::impl {
   }
 
   size_t estimate_memory_usage(size_t data_size) const override {
-    // stripped copy plus output; excludes zstd's own tables
-    return 2 * data_size;
+    auto const stripped_size = cd_ecc_coder::max_stripped_size(data_size);
+    return estimate_zstd_workspace(level_, stripped_size) + stripped_size +
+           ZSTD_compressBound(stripped_size) + varint::max_size;
   }
 
   static std::string options() {

@@ -253,6 +253,37 @@ TEST_F(cdimage_cue_index, the_first_cue_in_path_order_wins) {
   EXPECT_EQ("MODE1/2352", find(write("game.bin")));
 }
 
+TEST_F(cdimage_cue_index, case_distinct_cue_sheets_have_separate_entries) {
+  auto const upper = write("A.cue", cue_for("first.bin"));
+  auto const lower = write("a.cue", cue_for("second.BIN", "AUDIO"));
+  if (fs::equivalent(upper, lower)) {
+    GTEST_SKIP() << "case insensitive filesystem";
+  }
+  auto const first = write("first.bin");
+  auto const second = write("second.bin");
+
+  auto const index = make_index();
+  EXPECT_TRUE(index.find(first, root));
+  auto const entry = index.find(second, root);
+  ASSERT_TRUE(entry);
+  EXPECT_EQ("AUDIO", entry->tracks.at(0).mode);
+}
+
+TEST_F(cdimage_cue_index, a_cue_removed_after_listing_is_skipped) {
+  write("a.cue", cue_for("first.bin"));
+  auto const removed = write("b.cue", cue_for("second.bin"));
+  auto const first = write("first.bin");
+  auto const second = write("second.bin");
+
+  auto const index = make_index();
+  ASSERT_TRUE(index.find(first, root)); // cache the listing without loading b.cue
+  ASSERT_TRUE(fs::remove(removed));
+  EXPECT_FALSE(index.find(second, root));
+  EXPECT_FALSE(index.find(second, root));
+  ASSERT_EQ(1, warnings.size());
+  EXPECT_THAT(warnings.front(), HasSubstr("ignoring the cue sheet"));
+}
+
 // --- what is not supported --------------------------------------------------
 
 TEST_F(cdimage_cue_index, absolute_names_never_match) {

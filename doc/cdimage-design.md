@@ -10,12 +10,18 @@
 
 ## Design
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0bd229a134359ee80a79f89e4cca719b640cc44e7265c3c344909b9e43638e65 -->
+
 - A1: The cue sheet is the source of truth for the files it names. A file is
   a disc image if a `.cue` (any case) names it, whatever the file is called
-  (`.bin`, `.img`, none) and wherever the cue sheet is in the archive.
-  - Categorizers see one file at a time, in no particular order, so the cue
-    sheets are not acted on as they are encountered. They are indexed on first
-    use, from the whole input, which keeps the result independent of timing.
+  (`.bin`, `.img`, none). Only cue sheets in the image's directory or an
+  ancestor directory up to the input root are searched. A cue sheet in a
+  sibling or other unrelated directory cannot describe the image.
+  - Categorizers see one file at a time, in no particular order. Cue sheets
+    in the eligible directories are indexed on demand, independently of
+    the order in which the scanner encounters files.
   - Names are relative to the cue's directory, and may contain
     subdirectories, `./` and `../`; `\` and `/` both separate directories (cue
     sheets are mostly written on Windows).
@@ -28,6 +34,8 @@
     each reported once; the rest of a cue sheet is still used.
   - If two cue sheets name a file, the first in path order is used.
   - Only `BINARY` files are handled; other types are skipped quietly.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - A1a: Without a cue sheet (or if the cue does not fit the file, which is
   reported) the content decides, whatever the file is called. After CHDStudio:
@@ -90,11 +98,19 @@
 - L0: `cd-ecc-coder` always uses zstd; the lz4 and lzma presets do not apply to
   data tracks.
 
-- L1: Only `BINARY` files named `.bin`. `MOTOROLA` and `WAVE` are not handled.
+<!-- coderabbit-ai-generated:v1 -->
 
-- L2: Cue sheets are read directly from disk, not through DwarFS `os_access`,
-  and the whole input is walked once to find them (symbolic links are not
-  followed). Cue sheets excluded by `--filter` are still used.
+<!-- coderabbit-ai-generated-section:v1:e6e388815489c6064adcf50f642bbb92acd4a8889364a7ef3347d05727a5f68d -->
+
+- L1: Only `BINARY` files are handled, regardless of filename extension.
+  `MOTOROLA` and `WAVE` are not handled.
+
+- L2: Cue sheets are read directly from disk, not through DwarFS `os_access`.
+  The search checks only the image's directory and its ancestors up to the
+  input root (symbolic links are not followed). Cue sheets excluded by
+  `--filter` are still used.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - L2b: A literal backslash in a file name cannot be referenced, and two files
   that differ only in case both match a cue naming either of them.
@@ -111,10 +127,16 @@
 
 ## Build and test
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:79b69d91fbeb0f5b89e1eaec40e33ac443ddaca7348563a7c906c7d9e7a8b2a3 -->
+
     cmake -S . -B ../build -GNinja -DWITH_TESTS=ON
-    ninja -C ../build mkdwarfs dwarfsextract dwarfs_categorizer_tests
-    ../build/dwarfs_categorizer_tests
+    ninja -C ../build mkdwarfs dwarfsextract dwarfs_utility_unit_tests
+    ../build/dwarfs_utility_unit_tests
     ../build/mkdwarfs -i DISC_DIR -o disc.dwarfs --categorize
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Tests
 

@@ -78,7 +78,12 @@ std::vector<fs::path> list_cue_sheets(fs::path const& dir) {
 }
 
 std::string read_cue(fs::path const& p) {
-  if (fs::file_size(p) > kMaxCueSize) {
+  std::error_code ec;
+  auto const size = fs::file_size(p, ec);
+  if (ec) {
+    throw cue_error("cannot read cue sheet");
+  }
+  if (size > kMaxCueSize) {
     throw cue_error("cue sheet too large");
   }
   std::ifstream is{p, std::ios::binary};
@@ -179,7 +184,7 @@ cue_index::load(fs::path const& sheet, fs::path const& abs_root) const {
 
 std::vector<cue_index::entry> const&
 cue_index::entries_of(fs::path const& sheet, fs::path const& abs_root) const {
-  auto key = path_key(sheet);
+  auto key = absolute_normal(sheet).string();
   std::scoped_lock lock{mutex_};
 
   if (auto it = sheets_.find(key); it != sheets_.end()) {

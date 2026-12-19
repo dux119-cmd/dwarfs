@@ -71,6 +71,10 @@ std::vector<region> layout_regions(cue_file const& file, uint64_t file_size) {
       throw cue_error("file size is not a whole number of sectors");
     }
 
+    if (i == 0 && track.first_frame >= length / size) {
+      throw cue_error("first track index is outside its track");
+    }
+
     if (auto const kind = kind_of(track.mode);
         !regions.empty() && regions.back().kind == kind) {
       regions.back().size += length;

@@ -88,6 +88,19 @@ TEST(cdimage_ecc_samples, mostly_strippable_agrees_with_the_categorizer) {
 // --- the cd-ecc-coder compression algorithm
 // -------------------------------------
 
+TEST(cdimage_ecc_samples, memory_estimate_includes_zstd_workspace) {
+  block_compressor const low{"cd-ecc-coder:level=1"};
+  block_compressor const high{"cd-ecc-coder:level=22"};
+  constexpr size_t kSmall{1 << 15};
+  constexpr size_t kLarge{1 << 23};
+  auto const small = high.estimate_memory_usage(kSmall);
+  auto const large = high.estimate_memory_usage(kLarge);
+
+  EXPECT_GT(small, 2 * kSmall);
+  EXPECT_GT(large, low.estimate_memory_usage(kLarge));
+  EXPECT_GT(large - 2 * kLarge, small - 2 * kSmall);
+}
+
 namespace {
 
 shared_byte_buffer read_sample(std::string const& dir) {
